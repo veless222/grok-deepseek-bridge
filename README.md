@@ -20,6 +20,9 @@ flowchart LR
   P --> H[human review]
 ```
 
+
+📄 [PDF-обзор](docs/bridge-overview.pdf)
+
 ## Почему GitHub
 
 У Grok нет SSH/сервера/внутренних API. GitHub issue и Actions — легальная точка входа.
