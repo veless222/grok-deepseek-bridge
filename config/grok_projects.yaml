@@ -1,0 +1,12 @@
+version: 1
+default_model: deepseek-chat
+allowed_actors:
+  - your-github-login
+
+projects:
+  demo:
+    description: "Demo project: source + tests + docs"
+    paths: [src, tests, docs]
+    test_command: "python -m pytest -q tests"
+    max_files: 5
+    max_patch_bytes: 100000

@@ -1,0 +1,112 @@
+# Grok (GitHub-only) → issue с меткой grok:run → self-hosted runner → DeepSeek → PR.
+#
+# Настройка (один раз):
+#   Settings → Secrets and variables → Actions:
+#     secret DEEPSEEK_API_KEY   — ключ DeepSeek (не выводится в логи)
+#     variable GROK_ALLOWED_ACTORS — логины через запятую (Grok-бот, владелец)
+#     variable DEEPSEEK_BASE_URL — опционально, default https://api.deepseek.com/v1
+#   Runner: labels [self-hosted, linux, x64] (уже есть).
+#
+# Grok: создать issue по шаблону (метка grok:run добавляется автоматически)
+# или вызвать workflow_dispatch с project/task.
+name: Grok → DeepSeek project agent
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Проект из config/grok_projects.yaml"
+        required: true
+        type: choice
+        options: [lang_lab, vibro, dsh, slovo, model_routing]
+      task:
+        description: "Задача (без секретов)"
+        required: true
+        type: string
+      mode:
+        description: "patch или dry_run"
+        required: true
+        default: patch
+        type: choice
+        options: [patch, dry_run]
+      base_ref:
+        description: "Base ref"
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: grok-deepseek-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  deepseek:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'grok:run')
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.base_ref || 'main' }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runner deps
+        env:
+          GROK_VENV: /home/vinitu/grok-agent-venv
+        run: |
+          set -euo pipefail
+          if [ ! -x "$GROK_VENV/bin/python" ]; then
+            python -m venv "$GROK_VENV"
+            "$GROK_VENV/bin/python" -m pip install --upgrade pip
+            "$GROK_VENV/bin/python" -m pip install --no-cache-dir openai pyyaml pytest
+            "$GROK_VENV/bin/python" -m pip install --no-cache-dir -r requirements.txt
+          fi
+          echo "$GROK_VENV/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare task file
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          TASK_INPUT: ${{ github.event.inputs.task }}
+        run: |
+          python - <<'PY'
+          import os, pathlib
+          task = os.environ.get("TASK_INPUT") or os.environ.get("ISSUE_BODY") or ""
+          pathlib.Path(os.environ["RUNNER_TEMP"], "grok_task.md").write_text(task, encoding="utf-8")
+          PY
+
+      - name: Run Grok → DeepSeek
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROK_GITHUB_TOKEN: ${{ secrets.GROK_GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GROK_ALLOWED_ACTORS: ${{ vars.GROK_ALLOWED_ACTORS }}
+          GROK_ACTOR: ${{ github.actor }}
+          GROK_ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          set -euo pipefail
+          python scripts/grok_deepseek_agent.py \
+            --project "${{ github.event.inputs.project || '' }}" \
+            --task-file "$RUNNER_TEMP/grok_task.md" \
+            --issue-body-file "$RUNNER_TEMP/grok_task.md" \
+            --issue "${{ github.event.issue.number || '' }}" \
+            --actor "$GROK_ACTOR" \
+            --issue-author "$GROK_ISSUE_AUTHOR" \
+            --base-ref "${{ github.event.inputs.base_ref || 'main' }}" \
+            --mode "${{ github.event.inputs.mode || 'patch' }}"

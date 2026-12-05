@@ -1,0 +1,70 @@
+name: "Grok → DeepSeek: задача по проекту"
+description: "Grok создаёт issue; GitHub runner запускает DeepSeek и открывает PR. Только allowlisted проекты."
+title: "[grok] "
+labels: ["grok:run"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Эта форма — единственный способ запустить DeepSeek из Grok (у Grok только GitHub).
+        Не вставляйте секреты/токены. DeepSeek меняет только разрешённые пути проекта и открывает PR; main не трогается.
+  - type: dropdown
+    id: project
+    attributes:
+      label: Проект
+      description: "Allowlist: config/grok_projects.yaml"
+      options:
+        - lang_lab
+        - vibro
+        - dsh
+        - slovo
+        - model_routing
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: Задача
+      description: "Что сделать. Конкретно, с ожидаемым результатом; без секретов."
+      placeholder: "Например: добавить тест на ... и исправить ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим
+      options:
+        - patch
+        - dry_run
+    validations:
+      required: true
+  - type: input
+    id: base_ref
+    attributes:
+      label: Base ref
+      description: "Ветка, от которой считать патч (по умолчанию main)."
+      value: main
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Критерии приёмки
+      description: "Какие тесты/поведение должны быть зелёными."
+      placeholder: "pytest ...; PR не должен менять ... "
+    validations:
+      required: false
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Ограничения
+      description: "Дополнительные ограничения (опционально)."
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Подтверждение
+      options:
+        - label: "Я понимаю: DeepSeek получит контекст репозитория и откроет PR; секреты вставлять нельзя."
+          required: true

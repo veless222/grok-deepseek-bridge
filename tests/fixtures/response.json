@@ -1,0 +1,1 @@
+{"summary":"add doc","patch":"diff --git a/docs/example.md b/docs/example.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/example.md\n@@ -0,0 +1,2 @@\n+# Example\n+\n","tests":"dry-run"}
