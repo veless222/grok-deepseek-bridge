@@ -20,7 +20,7 @@ on:
         description: "Проект из config/grok_projects.yaml"
         required: true
         type: choice
-        options: [lang_lab, vibro, dsh, slovo, model_routing]
+        options: [demo, docs]
       task:
         description: "Задача (без секретов)"
         required: true
@@ -67,15 +67,13 @@ jobs:
 
       - name: Install runner deps
         env:
-          GROK_VENV: /home/vinitu/grok-agent-venv
+          GROK_VENV: ${{ runner.temp }}/grok-venv
         run: |
           set -euo pipefail
-          if [ ! -x "$GROK_VENV/bin/python" ]; then
-            python -m venv "$GROK_VENV"
-            "$GROK_VENV/bin/python" -m pip install --upgrade pip
-            "$GROK_VENV/bin/python" -m pip install --no-cache-dir openai pyyaml pytest
-            "$GROK_VENV/bin/python" -m pip install --no-cache-dir -r requirements.txt
-          fi
+          python -m venv "$GROK_VENV"
+          "$GROK_VENV/bin/python" -m pip install --upgrade pip
+          "$GROK_VENV/bin/python" -m pip install --no-cache-dir openai pyyaml pytest
+          "$GROK_VENV/bin/python" -m pip install --no-cache-dir -r requirements.txt
           echo "$GROK_VENV/bin" >> "$GITHUB_PATH"
 
       - name: Prepare task file

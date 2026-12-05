@@ -41,7 +41,7 @@ def project() -> dict:
 def test_parse_issue_form() -> None:
     body = """### Проект
 
-lang_lab
+demo
 
 ### Задача
 
@@ -57,10 +57,10 @@ main
 
 ### Критерии приёмки
 
-pytest tests/lang_lab
+pytest tests
 """
     parsed = agent.parse_issue_form(body)
-    assert parsed["project"] == "lang_lab"
+    assert parsed["project"] == "demo"
     assert parsed["task"] == "Добавить тест."
     assert parsed["mode"] == "patch"
     assert parsed["base_ref"] == "main"
@@ -135,7 +135,7 @@ def test_build_context_redacts_secret(tmp_path: Path, project: dict) -> None:
     git(repo, "config", "user.email", "test@example.com")
     git(repo, "config", "user.name", "Test")
     (repo / "src").mkdir()
-    (repo / "src" / "a.py").write_text('TOKEN = "sk-abcdefghijklmnop"\n', encoding="utf-8")
+    (repo / "src" / "a.py").write_text('TOKEN = "sk-" + "a" * 20\n', encoding="utf-8")
     (repo / "README.md").write_text("demo\n", encoding="utf-8")
     git(repo, "add", ".")
     git(repo, "commit", "-qm", "init")

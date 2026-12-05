@@ -14,11 +14,8 @@ body:
       label: Проект
       description: "Allowlist: config/grok_projects.yaml"
       options:
-        - lang_lab
-        - vibro
-        - dsh
-        - slovo
-        - model_routing
+        - demo
+        - docs
     validations:
       required: true
   - type: textarea
