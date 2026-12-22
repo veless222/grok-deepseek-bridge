@@ -1,88 +1,50 @@
-# Grok → GitHub → DeepSeek bridge
+# Grok → DeepSeek через GitHub Actions
 
-**Grok имеет доступ только к GitHub.** Этот мост позволяет ему запускать DeepSeek-агента
-на выбранном проекте: issue с меткой `grok:run` → self-hosted GitHub Actions →
-DeepSeek → проверка патча → тесты → ветка и Pull Request.
+![public](docs/assets/badge-1.png) ![GitHub Actions](docs/assets/badge-2.png) ![MIT](docs/assets/badge-3.png)
 
-Главный принцип: **main не меняется напрямую**, секреты не попадают в prompt,
-патч ограничен allowlist путей, а тесты проекта должны быть зелёными.
+![NORDCORE GitHub Bridge — От задачи в GitHub к проверке патча и ревью](docs/assets/cover.png)
+
+Мост для сопровождающих репозитория, которым нужен проверяемый патч по задаче из GitHub. Инициатор описывает изменение в issue. На стороне исполнителя Python-скрипт проверяет права инициатора и допустимые пути, запрашивает патч и готовит его к ревью.
+
+[PDF-обзор](docs/bridge-overview.pdf) · [Код](grok_deepseek_agent.py) · [Правила участия](CONTRIBUTING.md) · [Безопасность](SECURITY.md)
+
+## Архитектура
 
 ```mermaid
-flowchart LR
-  G[Grok] -->|issue + grok:run| I[GitHub issue]
-  I --> W[Actions workflow]
-  W --> R[self-hosted runner]
-  R --> A[grok_deepseek_agent.py]
-  A --> D[DeepSeek API]
-  A --> V[path/patch validation]
-  V --> T[project tests]
-  T -->|green| P[branch + PR]
-  P --> H[human review]
+flowchart TD
+    I["Задача в GitHub"] --> W["GitHub Actions на своём исполнителе"]
+    W --> P["Проверка инициатора и проекта"]
+    P --> C["Ограниченный контекст"]
+    C --> D["Ответ DeepSeek или сохранённый пример"]
+    D --> V["Проверка патча"]
+    V -->|Пробный режим| R["Отчёт без применения"]
+    V -->|Рабочий режим| T["Применение и тесты проекта"]
+    T -->|Успех| B["Отдельная ветка"]
+    B -->|Есть права GitHub| H["Pull request и ревью"]
 ```
 
+1. [Шаблон задачи](examples/issue-template.yml) задаёт поля запроса. [Пример workflow](examples/workflow.yml) показывает подключение исполнителя.
+2. Скрипт проверяет инициатора, выбранный проект и чистоту рабочей копии. В [конфигурации](config/grok_projects.yaml) задаются допустимые пути и команда тестирования.
+3. Из выбранных файлов собирается ограниченный контекст. Для автономной проверки можно подставить [сохранённый ответ](tests/fixtures/response.json).
+4. Проверка отклоняет изменения вне разрешённых путей и запрещённые операции. В пробном режиме работа заканчивается выдачей отчёта.
+5. В рабочем режиме после применения и тестирования создаётся ветка. Для автоматического открытия PR нужны соответствующие настройки и права GitHub. Слияние остаётся за сопровождающим.
 
-📄 [PDF-обзор](docs/bridge-overview.pdf)
+## Проверка без обращения к модели
 
-## Почему GitHub
-
-У Grok нет SSH/сервера/внутренних API. GitHub issue и Actions — легальная точка входа.
-Runner живёт рядом с кодом; DeepSeek вызывается только из runner.
-
-## Быстрый старт
+В полном клоне с Python, Git и виртуальным окружением установите [зависимости](requirements.txt). Для самих тестов ключи и подключение к GitHub не нужны.
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-pytest -q
+python3 -m pip install -r requirements.txt
+python3 -m pytest -q tests/test_grok_deepseek_agent.py
 ```
 
-Dry-run без реального API:
+Ожидаются девять успешных [тестов](tests/test_grok_deepseek_agent.py). В частности, `test_dry_run_with_response_file` использует временный репозиторий и заранее подготовленный ответ. Он проверяет результат разбора патча без сетевого вызова.
 
-```bash
-python grok_deepseek_agent.py \
-  --project demo --task "add a doc" --dry-run \
-  --response-file tests/fixtures/response.json
-```
+## Ограничения и безопасность
 
-С реальным API:
+- Сам по себе `--dry-run` останавливает применение патча, но не отключает запрос модели. Для автономной проверки нужен сохранённый ответ.
+- Не передавайте учётные данные, закрытые материалы или сведения о клиентах через issue. Автоматическое маскирование не заменяет проверку разрешённых файлов.
+- Рабочий запуск выполняет тесты проекта на изменённом коде. Перед подключением проверьте изоляцию исполнителя, доверенные команды, права и разрешённых инициаторов.
+- Файлы в [examples](examples/) служат образцами. Локальный прогон не проверяет настройки внешнего исполнителя и доступ к модели.
 
-```bash
-export DEEPSEEK_API_KEY=...
-python grok_deepseek_agent.py --project demo --task "..." --dry-run
-```
-
-## Как подключить
-
-1. Скопируйте `examples/issue-template.yml` в `.github/ISSUE_TEMPLATE/`.
-2. Скопируйте `examples/workflow.yml` в `.github/workflows/`.
-3. Создайте labels `grok:run`.
-4. Secrets: `DEEPSEEK_API_KEY`; PAT `GROK_GITHUB_TOKEN` (Pull requests + Issues write),
-   потому что org-политика может запрещать `GITHUB_TOKEN` создавать PR.
-5. Переменная `GROK_ALLOWED_ACTORS` — логины Grok-бота и владельца.
-6. Настройте `config/grok_projects.yaml` под свой проект.
-
-## Безопасность
-
-- Только allowlisted пути и проекты; `.github`, `.env`, secrets, binary, deletions запрещены.
-- `git apply --check` + `--recount`; при ошибке — один retry.
-- Тестовая команда берётся из конфига, **не** из issue.
-- Секреты не выводятся в prompt/логи; контекст редактируется.
-- PR обязателен; main не пушится.
-- Коммит содержит только пути из патча; лишние изменения откатываются.
-
-## Проверено
-
-- unit-тесты: **9 passed**;
-- end-to-end на приватном стенде: issue → DeepSeek → тесты → PR → комментарий;
-- dry-run и patch-режимы.
-
-## Ограничения
-
-- DeepSeek предлагает патч, но не заменяет ревью;
-- контекст ограничен; задача должна быть локальной;
-- один runner — задачи последовательные.
-
-## Лицензия
-
-MIT.
+[Лицензия MIT](LICENSE) · [Сообщить о проблеме безопасности](SECURITY.md) · [Релиз v1.0.0](https://github.com/veless222/grok-deepseek-bridge/releases/tag/v1.0.0)
