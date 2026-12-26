@@ -47,4 +47,4 @@ python3 -m pytest -q tests/test_grok_deepseek_agent.py
 - Рабочий запуск выполняет тесты проекта на изменённом коде. Перед подключением проверьте изоляцию исполнителя, доверенные команды, права и разрешённых инициаторов.
 - Файлы в [examples](examples/) служат образцами. Локальный прогон не проверяет настройки внешнего исполнителя и доступ к модели.
 
-[Лицензия MIT](LICENSE) · [Сообщить о проблеме безопасности](SECURITY.md) · [Релиз v1.0.0](https://github.com/veless222/grok-deepseek-bridge/releases/tag/v1.0.0)
+[Лицензия MIT](LICENSE) · [Сообщить о проблеме безопасности](SECURITY.md) · [Релиз v1.0.0](https://github.com/nordicore/grok-deepseek-bridge/releases/tag/v1.0.0)
